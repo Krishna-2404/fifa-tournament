@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EA FC Tournament Hub — Singles & Doubles</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Chakra Petch for Esports Aesthetic -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Chakra Petch', 'sans-serif'],
+          },
+          colors: {
+            stadium: '#070b14',
+            pitch: '#0f172a',
+            neon: '#00ff87',
+            cyanGlow: '#00e5ff',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #070b14;
+      background-image:
+        radial-gradient(circle at 15% 0%, rgba(0, 255, 135, 0.08) 0%, transparent 45%),
+        radial-gradient(circle at 85% 10%, rgba(0, 229, 255, 0.08) 0%, transparent 45%);
+      color: #f8fafc;
+      min-height: 100vh;
+    }
+
+    /* Hide number input spinners for cleaner scoreboard look */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1120;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    /* Shuffle animation for team cards */
+    @keyframes shufflePop {
+      0% { transform: scale(0.94) rotate(-1.5deg); opacity: 0.6; }
+      50% { transform: scale(1.03) rotate(1deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .animate-shuffle {
+      animation: shufflePop 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Neon glow utilities */
+    .glow-green {
+      box-shadow: 0 0 20px rgba(0, 255, 135, 0.18);
+    }
+    .glow-cyan {
+      box-shadow: 0 0 20px rgba(0, 229, 255, 0.18);
+    }
+    .glow-gold {
+      box-shadow: 0 0 28px rgba(250, 204, 21, 0.25);
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-emerald-400 selection:text-slate-950">
+
+  <!-- Full-screen Confetti Canvas -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50 w-full h-full"></canvas>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Custom Confirmation Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+          </svg>
+        </div>
+        <h3 id="modal-title" class="font-display text-xl font-bold text-white tracking-wide">Confirm Action</h3>
+      </div>
+      <p id="modal-message" class="text-slate-300 text-sm leading-relaxed mb-6">Are you sure you want to proceed?</p>
+      <div class="flex items-center justify-end gap-3">
+        <button id="modal-cancel" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 transition">
+          Cancel
+        </button>
+        <button id="modal-confirm" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-950 bg-emerald-400 hover:bg-emerald-300 transition">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App Wrapper -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- Header & Branding -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-5 pb-6 border-b border-slate-800/80">
+      <div class="flex items-center gap-4">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-400 p-[2px] shadow-lg glow-green shrink-0">
+          <div class="w-full h-full bg-slate-950 rounded-[14px] flex items-center justify-center">
+            <svg class="w-7 h-7 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10" />
+              <polygon points="12 7 16.5 10.2 14.8 15.5 9.2 15.5 7.5 10.2" fill="currentColor" fill-opacity="0.2" />
+              <path d="M12 2v5M12 15.5v6.5M2.5 9l5 1.2M21.5 9l-5 1.2M5.5 19.5l3.7-4M18.5 19.5l-3.7-4" />
+            </svg>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest rounded-full bg-emerald-400/15 text-emerald-400 border border-emerald-400/30">
+              EA FC / FIFA Live
+            </span>
+            <span class="text-xs text-slate-400 font-medium">7-Player Couch Championship</span>
+          </div>
+          <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white mt-0.5">
+            STADIUM <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400">TOURNAMENT HUB</span>
+          </h1>
+        </div>
+      </div>
+
+      <!-- Main 2-Tab Navigation -->
+      <nav class="flex p-1.5 bg-slate-900/90 border border-slate-800 rounded-2xl w-full md:w-auto">
+        <button id="tab-btn-singles" onclick="switchTab('singles')"
+          class="flex-1 md:flex-none px-5 py-2.5 rounded-xl font-display font-bold text-sm sm:text-base tracking-wide transition-all flex items-center justify-center gap-2">
+          <span>⚽</span>
+          <span>Singles (1v1)</span>
+        </button>
+        <button id="tab-btn-doubles" onclick="switchTab('doubles')"
+          class="flex-1 md:flex-none px-5 py-2.5 rounded-xl font-display font-bold text-sm sm:text-base tracking-wide transition-all flex items-center justify-center gap-2">
+          <span>🤝</span>
+          <span>Doubles (2v2)</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: SINGLES TOURNAMENT (1v1)                           -->
+    <!-- ========================================================= -->
+    <main id="view-singles" class="mt-6 space-y-6">
+
+      <!-- Singles Control Bar -->
+      <section class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h2 class="font-display text-xl font-bold text-white flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            Singles League &amp; Knockouts (7 Players)
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            7-Round Circle Schedule (21 matches, 1 bye/round) &rarr; Top 4 advance to Semi-Finals &amp; Grand Final.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="assignRandomClubs('singles')"
+            class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/25 transition flex items-center gap-1.5">
+            <span>🛡️</span> Randomize Clubs
+          </button>
+          <button onclick="requestRandomizeSingles()"
+            class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-400/15 text-emerald-300 border border-emerald-400/30 hover:bg-emerald-400/25 transition flex items-center gap-1.5">
+            <span>🔀</span> Shuffle Schedule
+          </button>
+          <button onclick="requestResetSingles()"
+            class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 transition flex items-center gap-1.5">
+            <span>↺</span> Reset Singles
+          </button>
+        </div>
+      </section>
+
+      <!-- Singles Champion Banner (Hidden until Grand Final decided) -->
+      <section id="singles-champion-banner" class="hidden bg-gradient-to-r from-amber-500/20 via-yellow-400/15 to-emerald-400/20 border border-amber-400/50 rounded-2xl p-6 text-center glow-gold relative overflow-hidden">
+        <div class="text-xs font-bold uppercase tracking-[0.25em] text-amber-300 mb-1">🏆 Singles Tournament Champion 🏆</div>
+        <div id="singles-champion-name" class="font-display text-3xl sm:text-5xl font-bold text-white tracking-wide"></div>
+        <div id="singles-champion-sub" class="text-sm text-amber-200/90 mt-1 font-medium"></div>
+      </section>
+
+      <!-- Singles Standings Table -->
+      <section class="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+        <div class="px-5 py-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <h3 class="font-display text-lg font-bold text-white tracking-wide">LIVE POINTS TABLE</h3>
+            <span id="singles-progress-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+              0 / 21 Played
+            </span>
+          </div>
+          <div class="flex items-center gap-2 text-xs text-slate-400">
+            <span class="w-2.5 h-2.5 rounded-sm bg-emerald-400/80 inline-block"></span>
+            <span>Top 4 Qualify for Semi-Finals</span>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-950/60 text-[11px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-800">
+                <th class="py-3 pl-5 pr-2 w-12">Pos</th>
+                <th class="py-3 px-3">Player</th>
+                <th class="py-3 px-2.5 text-center">MP</th>
+                <th class="py-3 px-2.5 text-center">W</th>
+                <th class="py-3 px-2.5 text-center">D</th>
+                <th class="py-3 px-2.5 text-center">L</th>
+                <th class="py-3 px-2.5 text-center">GF</th>
+                <th class="py-3 px-2.5 text-center">GA</th>
+                <th class="py-3 px-2.5 text-center">GD</th>
+                <th class="py-3 pl-2.5 pr-5 text-center text-emerald-400">Pts</th>
+              </tr>
+            </thead>
+            <tbody id="singles-standings-body" class="divide-y divide-slate-800/70 text-sm"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Singles Knockout Stage -->
+      <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-5">
+          <div>
+            <h3 class="font-display text-lg font-bold text-white tracking-wide flex items-center gap-2">
+              <span>🏆</span> KNOCKOUT STAGE
+            </h3>
+            <p class="text-xs text-slate-400">Auto-seeded from League Top 4 (#1 vs #4, #2 vs #3). Penalty tiebreaker activates on a draw.</p>
+          </div>
+          <span id="singles-ko-status" class="self-start sm:self-auto px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-slate-800 text-slate-300 border border-slate-700">
+            Live Projection
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-center">
+          <!-- Semi-Final 1 -->
+          <div id="singles-sf1-card" class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4"></div>
+
+          <!-- Semi-Final 2 -->
+          <div id="singles-sf2-card" class="bg-slate-950/70 border border-slate-800 rounded-2xl p-4"></div>
+
+          <!-- Grand Final -->
+          <div id="singles-final-card" class="bg-gradient-to-b from-slate-900 to-slate-950 border border-amber-400/40 rounded-2xl p-4 glow-gold"></div>
+        </div>
+      </section>
+
+      <!-- Singles Match Schedule -->
+      <section class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <h3 class="font-display text-lg font-bold text-white tracking-wide">LEAGUE FIXTURES (21 MATCHES &bull; 7 ROUNDS)</h3>
+          <div class="flex items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800 self-start sm:self-auto">
+            <button onclick="setSinglesFilter('all')" id="s-filter-all" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition">All</button>
+            <button onclick="setSinglesFilter('pending')" id="s-filter-pending" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition">Upcoming</button>
+            <button onclick="setSinglesFilter('completed')" id="s-filter-completed" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition">Completed</button>
+          </div>
+        </div>
+
+        <div id="singles-matches-grid" class="space-y-5"></div>
+      </section>
+
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: DOUBLES TOURNAMENT (2v2)                           -->
+    <!-- ========================================================= -->
+    <main id="view-doubles" class="mt-6 space-y-6 hidden">
+
+      <!-- Doubles Control Bar -->
+      <section class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <h2 class="font-display text-xl font-bold text-white flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
+              Doubles Championship (2v2 &bull; 7 Players)
+            </h2>
+            <p id="doubles-subtitle" class="text-xs sm:text-sm text-slate-400 mt-0.5">
+              4 Teams (All 7 Play + Guest/Rotating Partner) &rarr; Top 2 Grand Final.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button onclick="assignRandomClubs('doubles')"
+              class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/25 transition flex items-center gap-1.5">
+              <span>🛡️</span> Randomize Clubs
+            </button>
+            <button onclick="requestRandomizeDoubles()"
+              class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 hover:opacity-90 transition shadow-lg glow-cyan flex items-center gap-1.5">
+              <span>🎲</span> Randomize Teams &amp; Fixtures
+            </button>
+            <button onclick="requestResetDoubles()"
+              class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 transition flex items-center gap-1.5">
+              <span>↺</span> Reset Doubles
+            </button>
+          </div>
+        </div>
+
+        <!-- 7-Player Doubles Format Toggles -->
+        <div class="pt-3 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">7-Player Mode:</span>
+            <div class="inline-flex bg-slate-950/80 p-1 rounded-xl border border-slate-800">
+              <button id="d-mode-4teams" onclick="requestSwitchDoublesMode('4teams')"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold transition">
+                4 Teams (All 7 Play)
+              </button>
+              <button id="d-mode-3teams" onclick="requestSwitchDoublesMode('3teams')"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold transition">
+                3 Teams (1 Sits Out)
+              </button>
+            </div>
+          </div>
+
+          <div id="doubles-rr-toggle-wrap" class="flex items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Schedule:</span>
+            <div class="inline-flex bg-slate-950/80 p-1 rounded-xl border border-slate-800">
+              <button id="d-rr-single" onclick="requestSwitchDoublesRR('single')"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold transition">
+                Single RR (6)
+              </button>
+              <button id="d-rr-double" onclick="requestSwitchDoublesRR('double')"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold transition">
+                Double RR (12)
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sitting Out / Sub Banner (Shown only in 3-Team Mode) -->
+      <section id="doubles-sub-banner" class="hidden bg-amber-500/10 border border-amber-400/35 rounded-2xl px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="flex items-center gap-3">
+          <span class="text-xl">🪑</span>
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-amber-300">Sitting Out / Super Sub</div>
+            <div class="text-sm text-slate-200">
+              <span id="doubles-sub-name" class="font-bold text-white"></span> is on standby this tournament (click Randomize Teams to rotate).
+            </div>
+          </div>
+        </div>
+        <span class="self-start sm:self-auto px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-400/15 text-amber-300 border border-amber-400/30">
+          3-Team Mode
+        </span>
+      </section>
+
+      <!-- Doubles Champion Banner -->
+      <section id="doubles-champion-banner" class="hidden bg-gradient-to-r from-amber-500/20 via-yellow-400/15 to-cyan-400/20 border border-amber-400/50 rounded-2xl p-6 text-center glow-gold">
+        <div class="text-xs font-bold uppercase tracking-[0.25em] text-amber-300 mb-1">🏆 Doubles Tournament Champions 🏆</div>
+        <div id="doubles-champion-name" class="font-display text-3xl sm:text-5xl font-bold text-white tracking-wide"></div>
+        <div id="doubles-champion-sub" class="text-sm text-amber-200/90 mt-1 font-medium"></div>
+      </section>
+
+      <!-- Generated Doubles Teams Cards -->
+      <section>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-display text-lg font-bold text-white tracking-wide">SQUADS (EDITABLE NAMES &amp; ROSTERS)</h3>
+          <span id="doubles-squad-info" class="text-xs text-slate-400">7 Players &rarr; 4 Teams</span>
+        </div>
+        <div id="doubles-teams-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4"></div>
+      </section>
+
+      <!-- Doubles Standings + Grand Final Side-by-Side -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Doubles Standings -->
+        <section class="lg:col-span-7 bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+          <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <h3 class="font-display text-lg font-bold text-white tracking-wide">DOUBLES STANDINGS</h3>
+              <span id="doubles-progress-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+                0 / 6 Played
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs text-slate-400">
+              <span class="w-2.5 h-2.5 rounded-sm bg-cyan-400/80 inline-block"></span>
+              <span>Top 2 Finalists</span>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-950/60 text-[11px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-800">
+                  <th class="py-3 pl-5 pr-2 w-10">Pos</th>
+                  <th class="py-3 px-3">Team &amp; Players</th>
+                  <th class="py-3 px-2 text-center">MP</th>
+                  <th class="py-3 px-2 text-center">W</th>
+                  <th class="py-3 px-2 text-center">D</th>
+                  <th class="py-3 px-2 text-center">L</th>
+                  <th class="py-3 px-2 text-center">GD</th>
+                  <th class="py-3 pl-2 pr-5 text-center text-cyan-400">Pts</th>
+                </tr>
+              </thead>
+              <tbody id="doubles-standings-body" class="divide-y divide-slate-800/70 text-sm"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Doubles Grand Final -->
+        <section class="lg:col-span-5 bg-gradient-to-b from-slate-900 to-slate-950 border border-amber-400/40 rounded-2xl p-5 shadow-xl glow-gold">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-display text-lg font-bold text-amber-300 tracking-wide flex items-center gap-2">
+              <span>🏆</span> GRAND FINAL
+            </h3>
+            <span id="doubles-final-status" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-slate-800 text-slate-300 border border-slate-700">
+              Live Top 2
+            </span>
+          </div>
+          <div id="doubles-final-card"></div>
+        </section>
+      </div>
+
+      <!-- Doubles Match Schedule -->
+      <section class="space-y-3">
+        <h3 id="doubles-schedule-title" class="font-display text-lg font-bold text-white tracking-wide">ROUND-ROBIN SCHEDULE (6 MATCHES)</h3>
+        <div id="doubles-matches-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-12 pt-6 border-t border-slate-800/60 text-center text-xs text-slate-500">
+      Progress is automatically saved to your browser's local storage. Ready for couch FIFA night.
+    </footer>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- APPLICATION LOGIC                                         -->
+  <!-- ========================================================= -->
+  <script>
+    const PLAYERS = ['Yugam', 'Arham', 'Saumya', 'Shlok', 'Adarsh', 'Krishna', 'Keshav'];
+
+    const FIFA_CLUBS = [
+      'Real Madrid', 'Man City', 'Arsenal', 'Bayern Munich',
+      'FC Barcelona', 'Liverpool', 'PSG', 'Inter Milan',
+      'Atletico Madrid', 'Bayer Leverkusen', 'AC Milan', 'Chelsea',
+      'Juventus', 'Borussia Dortmund'
+    ];
+
+    const DEFAULT_TEAM_NAMES = [
+      'Neon Galacticos',
+      'Cyber Strikers',
+      'Apex United',
+      'Turbo Legends'
+    ];
+
+    const STORAGE_KEY = 'fifa_tourney_7p_v1';
+
+    let state = null;
+    let singlesFilter = 'all';
+    let modalConfirmCallback = null;
+    let lastSinglesChamp = null;
+    let lastDoublesChamp = null;
+
+    // ---------------------------------------------------------
+    // Utility Functions
+    // ---------------------------------------------------------
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = type === 'info'
+        ? 'bg-slate-900 border-cyan-400/50 text-cyan-300'
+        : 'bg-slate-900 border-emerald-400/50 text-emerald-300';
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border ${colors} shadow-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all duration-300 translate-y-2 opacity-0`;
+      toast.innerHTML = `<span>${type === 'info' ? 'ℹ️' : '✅'}</span><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2600);
+    }
+
+    // Custom Confirmation Modal (replaces window.confirm)
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-message').textContent = message;
+      modalConfirmCallback = onConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      modalConfirmCallback = null;
+    }
+
+    document.getElementById('modal-cancel').addEventListener('click', closeConfirmModal);
+    document.getElementById('modal-confirm').addEventListener('click', () => {
+      if (modalConfirmCallback) modalConfirmCallback();
+      closeConfirmModal();
+    });
+
+    // ---------------------------------------------------------
+    // Confetti Celebration Engine (Self-Contained Canvas)
+    // ---------------------------------------------------------
+    let confettiParticles = [];
+    let confettiAnimId = null;
+
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#00ff87', '#00e5ff', '#facc15', '#ffffff', '#f43f5e'];
+      for (let i = 0; i < 120; i++) {
+        confettiParticles.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height - canvas.height,
+          w: Math.random() * 9 + 5,
+          h: Math.random() * 5 + 4,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          vx: (Math.random() - 0.5) * 4,
+          vy: Math.random() * 3.5 + 2.5,
+          rot: Math.random() * 360,
+          vrot: (Math.random() - 0.5) * 10
+        });
+      }
+
+      if (!confettiAnimId) {
+        animateConfetti();
+      }
+    }
+
+    function animateConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      confettiParticles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vrot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rot * Math.PI) / 180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      });
+
+      confettiParticles = confettiParticles.filter(p => p.y < canvas.height + 20);
+      if (confettiParticles.length > 0) {
+        confettiAnimId = requestAnimationFrame(animateConfetti);
+      } else {
+        confettiAnimId = null;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    // ---------------------------------------------------------
+    // Generators & State Management
+    // ---------------------------------------------------------
+    function generateSinglesFixtures() {
+      // Circle method for 7 players + 1 BYE = 8 slots -> 7 rounds, 3 matches & 1 bye per round (21 total matches)
+      const list = [...shuffleArray(PLAYERS), 'BYE'];
+      const n = list.length; // 8
+      const rounds = n - 1;  // 7
+      const matches = [];
+      let matchId = 1;
+
+      const rotating = list.slice(1);
+      for (let r = 0; r < rounds; r++) {
+        const roundOrder = [list[0], ...rotating];
+        let byePlayer = null;
+        const roundMatches = [];
+
+        for (let i = 0; i < n / 2; i++) {
+          const p1 = roundOrder[i];
+          const p2 = roundOrder[n - 1 - i];
+          if (p1 === 'BYE') {
+            byePlayer = p2;
+          } else if (p2 === 'BYE') {
+            byePlayer = p1;
+          } else {
+            const flip = (r + i) % 2 === 1;
+            roundMatches.push({
+              home: flip ? p2 : p1,
+              away: flip ? p1 : p2
+            });
+          }
+        }
+
+        roundMatches.forEach(rm => {
+          matches.push({
+            id: matchId++,
+            round: r + 1,
+            bye: byePlayer,
+            home: rm.home,
+            away: rm.away,
+            homeScore: '',
+            awayScore: ''
+          });
+        });
+
+        // Rotate clockwise
+        rotating.unshift(rotating.pop());
+      }
+
+      return matches;
+    }
+
+    function generateDoublesSetup(mode = '4teams') {
+      const shuffled = shuffleArray(PLAYERS);
+      if (mode === '3teams') {
+        return {
+          teams: [
+            { id: 'T1', name: DEFAULT_TEAM_NAMES[0], players: [shuffled[0], shuffled[1]] },
+            { id: 'T2', name: DEFAULT_TEAM_NAMES[1], players: [shuffled[2], shuffled[3]] },
+            { id: 'T3', name: DEFAULT_TEAM_NAMES[2], players: [shuffled[4], shuffled[5]] }
+          ],
+          sittingOut: shuffled[6]
+        };
+      }
+      // Default: 4teams (All 7 Play + Guest/Rotating Partner)
+      return {
+        teams: [
+          { id: 'T1', name: DEFAULT_TEAM_NAMES[0], players: [shuffled[0], shuffled[1]] },
+          { id: 'T2', name: DEFAULT_TEAM_NAMES[1], players: [shuffled[2], shuffled[3]] },
+          { id: 'T3', name: DEFAULT_TEAM_NAMES[2], players: [shuffled[4], shuffled[5]] },
+          { id: 'T4', name: DEFAULT_TEAM_NAMES[3], players: [shuffled[6], 'Guest / Rotating'] }
+        ],
+        sittingOut: null
+      };
+    }
+
+    function generateDoublesFixtures(teams, mode = '4teams', rrType = 'single') {
+      const leg1 = [];
+      for (let i = 0; i < teams.length; i++) {
+        for (let j = i + 1; j < teams.length; j++) {
+          leg1.push({ home: teams[i].id, away: teams[j].id, leg: 1 });
+        }
+      }
+
+      const includeSecondLeg = mode === '3teams' || rrType === 'double';
+      let all = shuffleArray(leg1);
+      if (includeSecondLeg) {
+        const leg2 = leg1.map(m => ({ home: m.away, away: m.home, leg: 2 }));
+        all = [...all, ...shuffleArray(leg2)];
+      }
+
+      return all.map((m, idx) => ({
+        id: idx + 1,
+        ...m,
+        homeScore: '',
+        awayScore: ''
+      }));
+    }
+
+    function createDefaultState() {
+      const mode = '4teams';
+      const rrType = 'single';
+      const { teams, sittingOut } = generateDoublesSetup(mode);
+      return {
+        activeTab: 'singles',
+        singles: {
+          matches: generateSinglesFixtures(),
+          clubs: {},
+          knockout: {
+            sf1: { homeScore: '', awayScore: '', homePen: '', awayPen: '' },
+            sf2: { homeScore: '', awayScore: '', homePen: '', awayPen: '' },
+            final: { homeScore: '', awayScore: '', homePen: '', awayPen: '' }
+          }
+        },
+        doubles: {
+          mode,
+          rrType,
+          sittingOut,
+          teams,
+          matches: generateDoublesFixtures(teams, mode, rrType),
+          clubs: {},
+          final: { homeScore: '', awayScore: '', homePen: '', awayPen: '' }
+        }
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.singles && parsed.doubles) {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.warn('Could not load saved state:', e);
+      }
+      return createDefaultState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Could not save state:', e);
+      }
+    }
+
+    // ---------------------------------------------------------
+    // Standings & Knockout Resolution Logic
+    // ---------------------------------------------------------
+    function computeStandings(entities, matches) {
+      const map = {};
+      entities.forEach(id => {
+        map[id] = { id, mp: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, gd: 0, pts: 0 };
+      });
+
+      matches.forEach(m => {
+        if (m.homeScore !== '' && m.awayScore !== '' && !isNaN(m.homeScore) && !isNaN(m.awayScore)) {
+          const hs = parseInt(m.homeScore, 10);
+          const as = parseInt(m.awayScore, 10);
+          const h = map[m.home];
+          const a = map[m.away];
+          if (!h || !a) return;
+
+          h.mp++; a.mp++;
+          h.gf += hs; h.ga += as;
+          a.gf += as; a.ga += hs;
+
+          if (hs > as) {
+            h.w++; h.pts += 3;
+            a.l++;
+          } else if (as > hs) {
+            a.w++; a.pts += 3;
+            h.l++;
+          } else {
+            h.d++; h.pts += 1;
+            a.d++; a.pts += 1;
+          }
+        }
+      });
+
+      const list = Object.values(map).map(row => ({
+        ...row,
+        gd: row.gf - row.ga
+      }));
+
+      list.sort((a, b) => {
+        if (b.pts !== a.pts) return b.pts - a.pts;
+        if (b.gd !== a.gd) return b.gd - a.gd;
+        if (b.gf !== a.gf) return b.gf - a.gf;
+        return a.id.localeCompare(b.id);
+      });
+
+      return list;
+    }
+
+    function resolveKnockoutWinner(homeId, awayId, koMatch) {
+      if (!homeId || !awayId) return null;
+      if (koMatch.homeScore === '' || koMatch.awayScore === '') return null;
+      const hs = parseInt(koMatch.homeScore, 10);
+      const as = parseInt(koMatch.awayScore, 10);
+      if (isNaN(hs) || isNaN(as)) return null;
+
+      if (hs > as) return homeId;
+      if (as > hs) return awayId;
+
+      // Tied -> Check penalties
+      if (koMatch.homePen !== '' && koMatch.awayPen !== '') {
+        const hp = parseInt(koMatch.homePen, 10);
+        const ap = parseInt(koMatch.awayPen, 10);
+        if (!isNaN(hp) && !isNaN(ap) && hp !== ap) {
+          return hp > ap ? homeId : awayId;
+        }
+      }
+      return null;
+    }
+
+    // ---------------------------------------------------------
+    // Tab Switching & Club Assigner
+    // ---------------------------------------------------------
+    function switchTab(tab) {
+      state.activeTab = tab;
+      saveState();
+      renderTabs();
+    }
+
+    function renderTabs() {
+      const isSingles = state.activeTab === 'singles';
+      document.getElementById('view-singles').classList.toggle('hidden', !isSingles);
+      document.getElementById('view-doubles').classList.toggle('hidden', isSingles);
+
+      const sBtn = document.getElementById('tab-btn-singles');
+      const dBtn = document.getElementById('tab-btn-doubles');
+
+      if (isSingles) {
+        sBtn.className = 'flex-1 md:flex-none px-5 py-2.5 rounded-xl font-display font-bold text-sm sm:text-base tracking-wide transition-all flex items-center justify-center gap-2 bg-emerald-400 text-slate-950 shadow-lg glow-green';
+        dBtn.className = 'flex-1 md:flex-none px-5 py-2.5 rounded-xl font-display font-bold text-sm sm:text-base tracking-wide transition-all flex items-center justify-center gap-2 text-slate-400 hover:text-white hover:bg-slate-800/70';
+      } else {
+        dBtn.className = 'flex-1 md:flex-none px-5 py-2.5 rounded-xl font-display font-bold text-sm sm:text-base tracking-wide transition-all flex items-center justify-center gap-2 bg-cyan-400 text-slate-950 shadow-lg glow-cyan';
+        sBtn.className = 'flex-1 md:flex-none px-5 py-2.5 rounded-xl font-display font-bold text-sm sm:text-base tracking-wide transition-all flex items-center justify-center gap-2 text-slate-400 hover:text-white hover:bg-slate-800/70';
+      }
+    }
+
+    function assignRandomClubs(mode) {
+      const shuffledClubs = shuffleArray(FIFA_CLUBS);
+      if (mode === 'singles') {
+        const clubs = {};
+        PLAYERS.forEach((p, idx) => { clubs[p] = shuffledClubs[idx]; });
+        state.singles.clubs = clubs;
+        saveState();
+        renderSingles();
+        showToast('Random FIFA clubs assigned to all 7 players!');
+      } else {
+        const clubs = {};
+        state.doubles.teams.forEach((t, idx) => { clubs[t.id] = shuffledClubs[idx]; });
+        state.doubles.clubs = clubs;
+        saveState();
+        renderDoubles();
+        showToast(`Random FIFA clubs assigned to all ${state.doubles.teams.length} squads!`);
+      }
+    }
+
+    // ---------------------------------------------------------
+    // Singles Actions & Rendering
+    // ---------------------------------------------------------
+    function setSinglesFilter(filter) {
+      singlesFilter = filter;
+      renderSinglesMatches();
+    }
+
+    function updateSinglesScore(matchId, side, value) {
+      const cleanVal = value === '' ? '' : Math.max(0, Math.min(99, parseInt(value, 10)));
+      const match = state.singles.matches.find(m => m.id === matchId);
+      if (!match) return;
+      match[side === 'home' ? 'homeScore' : 'awayScore'] = isNaN(cleanVal) ? '' : cleanVal;
+      saveState();
+      renderSinglesStandingsAndKnockout();
+      updateSinglesProgress();
+    }
+
+    function updateSinglesKO(stage, field, value) {
+      const cleanVal = value === '' ? '' : Math.max(0, Math.min(99, parseInt(value, 10)));
+      state.singles.knockout[stage][field] = isNaN(cleanVal) ? '' : cleanVal;
+      saveState();
+      renderSinglesStandingsAndKnockout();
+    }
+
+    function requestRandomizeSingles() {
+      const hasScores = state.singles.matches.some(m => m.homeScore !== '' || m.awayScore !== '');
+      if (hasScores) {
+        openConfirmModal(
+          'Randomize Singles Fixtures?',
+          'Shuffling the fixtures will clear current league scores and knockout results. Continue?',
+          () => executeRandomizeSingles()
+        );
+      } else {
+        executeRandomizeSingles();
+      }
+    }
+
+    function executeRandomizeSingles() {
+      state.singles.matches = generateSinglesFixtures();
+      state.singles.knockout = {
+        sf1: { homeScore: '', awayScore: '', homePen: '', awayPen: '' },
+        sf2: { homeScore: '', awayScore: '', homePen: '', awayPen: '' },
+        final: { homeScore: '', awayScore: '', homePen: '', awayPen: '' }
+      };
+      lastSinglesChamp = null;
+      saveState();
+      renderSingles();
+      showToast('Singles fixtures randomized!');
+    }
+
+    function requestResetSingles() {
+      openConfirmModal(
+        'Reset Singles Tournament?',
+        'This will clear all Singles league scores, knockout scores, and club assignments.',
+        () => {
+          state.singles.matches = generateSinglesFixtures();
+          state.singles.clubs = {};
+          state.singles.knockout = {
+            sf1: { homeScore: '', awayScore: '', homePen: '', awayPen: '' },
+            sf2: { homeScore: '', awayScore: '', homePen: '', awayPen: '' },
+            final: { homeScore: '', awayScore: '', homePen: '', awayPen: '' }
+          };
+          lastSinglesChamp = null;
+          saveState();
+          renderSingles();
+          showToast('Singles tournament reset.', 'info');
+        }
+      );
+    }
+
+    function updateSinglesProgress() {
+      const total = state.singles.matches.length;
+      const played = state.singles.matches.filter(m => m.homeScore !== '' && m.awayScore !== '').length;
+      document.getElementById('singles-progress-badge').textContent = `${played} / ${total} Played`;
+      const koStatus = document.getElementById('singles-ko-status');
+      if (played === total) {
+        koStatus.textContent = 'League Complete — Official Seeds';
+        koStatus.className = 'self-start sm:self-auto px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-400/20 text-emerald-300 border border-emerald-400/40';
+      } else {
+        koStatus.textContent = 'Live Projection';
+        koStatus.className = 'self-start sm:self-auto px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-slate-800 text-slate-300 border border-slate-700';
+      }
+    }
+
+    function renderSingles() {
+      renderSinglesStandingsAndKnockout();
+      renderSinglesMatches();
+      updateSinglesProgress();
+    }
+
+    function renderSinglesStandingsAndKnockout() {
+      const standings = computeStandings(PLAYERS, state.singles.matches);
+      const tbody = document.getElementById('singles-standings-body');
+
+      tbody.innerHTML = standings.map((row, idx) => {
+        const pos = idx + 1;
+        const isTop4 = pos <= 4;
+        const club = state.singles.clubs[row.id];
+        return `
+          <tr class="${isTop4 ? 'bg-emerald-400/[0.04]' : ''} hover:bg-slate-800/40 transition">
+            <td class="py-3.5 pl-5 pr-2 font-display font-bold ${isTop4 ? 'text-emerald-400 border-l-4 border-emerald-400' : 'text-slate-500 border-l-4 border-transparent'}">
+              ${pos}
+            </td>
+            <td class="py-3.5 px-3">
+              <div class="font-bold text-white">${escapeHtml(row.id)}</div>
+              ${club ? `<div class="text-[11px] text-cyan-400 font-medium">${escapeHtml(club)}</div>` : ''}
+            </td>
+            <td class="py-3.5 px-2.5 text-center text-slate-300">${row.mp}</td>
+            <td class="py-3.5 px-2.5 text-center text-emerald-400 font-medium">${row.w}</td>
+            <td class="py-3.5 px-2.5 text-center text-slate-400">${row.d}</td>
+            <td class="py-3.5 px-2.5 text-center text-rose-400">${row.l}</td>
+            <td class="py-3.5 px-2.5 text-center text-slate-300">${row.gf}</td>
+            <td class="py-3.5 px-2.5 text-center text-slate-300">${row.ga}</td>
+            <td class="py-3.5 px-2.5 text-center font-semibold ${row.gd > 0 ? 'text-emerald-400' : row.gd < 0 ? 'text-rose-400' : 'text-slate-400'}">
+              ${row.gd > 0 ? '+' + row.gd : row.gd}
+            </td>
+            <td class="py-3.5 pl-2.5 pr-5 text-center font-display text-base font-bold text-white">${row.pts}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Knockout Stage
+      const seed1 = standings[0]?.id;
+      const seed2 = standings[1]?.id;
+      const seed3 = standings[2]?.id;
+      const seed4 = standings[3]?.id;
+
+      const ko = state.singles.knockout;
+      const sf1Winner = resolveKnockoutWinner(seed1, seed4, ko.sf1);
+      const sf2Winner = resolveKnockoutWinner(seed2, seed3, ko.sf2);
+      const champion = resolveKnockoutWinner(sf1Winner, sf2Winner, ko.final);
+
+      document.getElementById('singles-sf1-card').innerHTML = renderKnockoutCard({
+        label: 'SEMI-FINAL 1',
+        homeLabel: `#1 ${seed1}`,
+        awayLabel: `#4 ${seed4}`,
+        homeClub: state.singles.clubs[seed1],
+        awayClub: state.singles.clubs[seed4],
+        data: ko.sf1,
+        winner: sf1Winner === seed1 ? 'home' : sf1Winner === seed4 ? 'away' : null,
+        onChangeFn: 'updateSinglesKO',
+        stageKey: 'sf1'
+      });
+
+      document.getElementById('singles-sf2-card').innerHTML = renderKnockoutCard({
+        label: 'SEMI-FINAL 2',
+        homeLabel: `#2 ${seed2}`,
+        awayLabel: `#3 ${seed3}`,
+        homeClub: state.singles.clubs[seed2],
+        awayClub: state.singles.clubs[seed3],
+        data: ko.sf2,
+        winner: sf2Winner === seed2 ? 'home' : sf2Winner === seed3 ? 'away' : null,
+        onChangeFn: 'updateSinglesKO',
+        stageKey: 'sf2'
+      });
+
+      document.getElementById('singles-final-card').innerHTML = renderKnockoutCard({
+        label: 'GRAND FINAL 🏆',
+        homeLabel: sf1Winner || 'Winner SF 1',
+        awayLabel: sf2Winner || 'Winner SF 2',
+        homeClub: sf1Winner ? state.singles.clubs[sf1Winner] : null,
+        awayClub: sf2Winner ? state.singles.clubs[sf2Winner] : null,
+        data: ko.final,
+        winner: champion && champion === sf1Winner ? 'home' : champion && champion === sf2Winner ? 'away' : null,
+        onChangeFn: 'updateSinglesKO',
+        stageKey: 'final',
+        disabled: !sf1Winner || !sf2Winner,
+        isFinal: true
+      });
+
+      const banner = document.getElementById('singles-champion-banner');
+      if (champion) {
+        banner.classList.remove('hidden');
+        document.getElementById('singles-champion-name').textContent = champion;
+        const club = state.singles.clubs[champion];
+        document.getElementById('singles-champion-sub').textContent = club
+          ? `Crowned 1v1 Champion playing as ${club}`
+          : 'Crowned Undisputed 1v1 Champion!';
+        if (lastSinglesChamp !== champion) {
+          lastSinglesChamp = champion;
+          launchConfetti();
+        }
+      } else {
+        banner.classList.add('hidden');
+        lastSinglesChamp = null;
+      }
+    }
+
+    function renderKnockoutCard({ label, homeLabel, awayLabel, homeClub, awayClub, data, winner, onChangeFn, stageKey, disabled = false, isFinal = false }) {
+      const hs = data.homeScore;
+      const as = data.awayScore;
+      const isTied = hs !== '' && as !== '' && parseInt(hs, 10) === parseInt(as, 10);
+
+      return `
+        <div class="flex items-center justify-between mb-3">
+          <span class="font-display text-xs font-bold tracking-widest ${isFinal ? 'text-amber-300' : 'text-cyan-400'}">${label}</span>
+          ${winner ? `<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-300">Decided</span>` : ''}
+        </div>
+        <div class="space-y-2.5">
+          <!-- Home Row -->
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${winner === 'home' ? 'bg-emerald-400/15 border-emerald-400/50' : 'bg-slate-900/90 border-slate-800'}">
+            <div class="min-w-0">
+              <div class="font-bold text-sm truncate ${winner === 'home' ? 'text-emerald-300' : 'text-white'}">${escapeHtml(homeLabel)}</div>
+              ${homeClub ? `<div class="text-[10px] text-slate-400 truncate">${escapeHtml(homeClub)}</div>` : ''}
+            </div>
+            <input type="number" min="0" max="99" placeholder="-" ${disabled ? 'disabled' : ''}
+              value="${hs}"
+              oninput="${onChangeFn}('${stageKey}', 'homeScore', this.value)"
+              class="w-12 h-10 text-center font-display font-bold text-lg rounded-lg bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-emerald-400 disabled:opacity-40" />
+          </div>
+
+          <!-- Away Row -->
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${winner === 'away' ? 'bg-emerald-400/15 border-emerald-400/50' : 'bg-slate-900/90 border-slate-800'}">
+            <div class="min-w-0">
+              <div class="font-bold text-sm truncate ${winner === 'away' ? 'text-emerald-300' : 'text-white'}">${escapeHtml(awayLabel)}</div>
+              ${awayClub ? `<div class="text-[10px] text-slate-400 truncate">${escapeHtml(awayClub)}</div>` : ''}
+            </div>
+            <input type="number" min="0" max="99" placeholder="-" ${disabled ? 'disabled' : ''}
+              value="${as}"
+              oninput="${onChangeFn}('${stageKey}', 'awayScore', this.value)"
+              class="w-12 h-10 text-center font-display font-bold text-lg rounded-lg bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-emerald-400 disabled:opacity-40" />
+          </div>
+
+          <!-- Penalty Shootout Tiebreaker (Auto-shown on Draw) -->
+          ${isTied ? `
+            <div class="mt-2 pt-2.5 border-t border-slate-800 flex items-center justify-between gap-2 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Penalties</span>
+              <div class="flex items-center gap-1.5">
+                <input type="number" min="0" max="99" placeholder="P1"
+                  value="${data.homePen}"
+                  oninput="${onChangeFn}('${stageKey}', 'homePen', this.value)"
+                  class="w-11 h-8 text-center font-display font-bold text-sm rounded-lg bg-slate-950 border border-amber-400/50 text-amber-300 focus:outline-none" />
+                <span class="text-xs text-slate-400 font-bold">-</span>
+                <input type="number" min="0" max="99" placeholder="P2"
+                  value="${data.awayPen}"
+                  oninput="${onChangeFn}('${stageKey}', 'awayPen', this.value)"
+                  class="w-11 h-8 text-center font-display font-bold text-sm rounded-lg bg-slate-950 border border-amber-400/50 text-amber-300 focus:outline-none" />
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderSinglesMatches() {
+      // Update filter buttons
+      ['all', 'pending', 'completed'].forEach(f => {
+        const btn = document.getElementById(`s-filter-${f}`);
+        if (f === singlesFilter) {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-400 text-slate-950 transition';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+        }
+      });
+
+      const grid = document.getElementById('singles-matches-grid');
+      const filtered = state.singles.matches.filter(m => {
+        const done = m.homeScore !== '' && m.awayScore !== '';
+        if (singlesFilter === 'pending') return !done;
+        if (singlesFilter === 'completed') return done;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="text-center py-8 text-slate-500 text-sm bg-slate-900/40 rounded-2xl border border-slate-800/60">No matches in this filter.</div>`;
+        return;
+      }
+
+      // Group matches by Round (1..7)
+      const byRound = {};
+      filtered.forEach(m => {
+        const r = m.round || 1;
+        if (!byRound[r]) byRound[r] = { bye: m.bye, matches: [] };
+        byRound[r].matches.push(m);
+      });
+
+      grid.innerHTML = Object.keys(byRound).sort((a, b) => a - b).map(rKey => {
+        const group = byRound[rKey];
+        const cardsHtml = group.matches.map(m => {
+          const done = m.homeScore !== '' && m.awayScore !== '';
+          const hClub = state.singles.clubs[m.home];
+          const aClub = state.singles.clubs[m.away];
+          return `
+            <div class="bg-slate-900/80 border ${done ? 'border-emerald-500/35' : 'border-slate-800'} rounded-2xl p-4 hover:border-slate-700 transition">
+              <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500 mb-3">
+                <span>MATCH #${m.id}</span>
+                <span class="${done ? 'text-emerald-400' : 'text-slate-500'}">${done ? '● FT' : '○ Upcoming'}</span>
+              </div>
+              <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                <div class="text-right min-w-0">
+                  <div class="font-bold text-sm sm:text-base text-white truncate">${escapeHtml(m.home)}</div>
+                  ${hClub ? `<div class="text-[10px] text-cyan-400 truncate">${escapeHtml(hClub)}</div>` : ''}
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <input type="number" min="0" max="99" placeholder="-"
+                    value="${m.homeScore}"
+                    oninput="updateSinglesScore(${m.id}, 'home', this.value)"
+                    class="w-11 h-10 text-center font-display font-bold text-lg rounded-xl bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-emerald-400 transition" />
+                  <span class="text-slate-500 font-bold text-xs">:</span>
+                  <input type="number" min="0" max="99" placeholder="-"
+                    value="${m.awayScore}"
+                    oninput="updateSinglesScore(${m.id}, 'away', this.value)"
+                    class="w-11 h-10 text-center font-display font-bold text-lg rounded-xl bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-emerald-400 transition" />
+                </div>
+                <div class="text-left min-w-0">
+                  <div class="font-bold text-sm sm:text-base text-white truncate">${escapeHtml(m.away)}</div>
+                  ${aClub ? `<div class="text-[10px] text-cyan-400 truncate">${escapeHtml(aClub)}</div>` : ''}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between px-1">
+              <span class="font-display text-sm font-bold uppercase tracking-wider text-emerald-400">Round ${rKey}</span>
+              ${group.bye ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900 text-slate-400 border border-slate-800">Bye: <strong class="text-slate-200">${escapeHtml(group.bye)}</strong></span>` : ''}
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              ${cardsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ---------------------------------------------------------
+    // Doubles Actions & Rendering
+    // ---------------------------------------------------------
+    function getTeamById(id) {
+      return state.doubles.teams.find(t => t.id === id);
+    }
+
+    function updateDoublesTeamName(teamId, newName) {
+      const team = getTeamById(teamId);
+      if (!team) return;
+      team.name = newName.trim() || teamId;
+      saveState();
+      renderDoublesStandingsAndFinal();
+      renderDoublesMatches();
+    }
+
+    function updateDoublesPlayer(teamId, playerIdx, newName) {
+      const team = getTeamById(teamId);
+      if (!team) return;
+      team.players[playerIdx] = newName.trim() || `Player ${playerIdx + 1}`;
+      saveState();
+      renderDoublesStandingsAndFinal();
+      renderDoublesMatches();
+    }
+
+    function requestSwitchDoublesMode(newMode) {
+      if (state.doubles.mode === newMode) return;
+      const hasScores = state.doubles.matches.some(m => m.homeScore !== '' || m.awayScore !== '');
+      const apply = () => {
+        state.doubles.mode = newMode;
+        const { teams, sittingOut } = generateDoublesSetup(newMode);
+        state.doubles.teams = teams;
+        state.doubles.sittingOut = sittingOut;
+        state.doubles.matches = generateDoublesFixtures(teams, newMode, state.doubles.rrType);
+        state.doubles.clubs = {};
+        state.doubles.final = { homeScore: '', awayScore: '', homePen: '', awayPen: '' };
+        lastDoublesChamp = null;
+        saveState();
+        renderDoubles(true);
+        showToast(newMode === '4teams' ? 'Switched to 4 Teams (All 7 Play)!' : 'Switched to 3 Teams (1 Sits Out)!');
+      };
+
+      if (hasScores) {
+        openConfirmModal('Switch Doubles Mode?', 'Switching modes will regenerate teams and clear current Doubles scores. Continue?', apply);
+      } else {
+        apply();
+      }
+    }
+
+    function requestSwitchDoublesRR(newRR) {
+      if (state.doubles.rrType === newRR) return;
+      const hasScores = state.doubles.matches.some(m => m.homeScore !== '' || m.awayScore !== '');
+      const apply = () => {
+        state.doubles.rrType = newRR;
+        state.doubles.matches = generateDoublesFixtures(state.doubles.teams, state.doubles.mode, newRR);
+        state.doubles.final = { homeScore: '', awayScore: '', homePen: '', awayPen: '' };
+        lastDoublesChamp = null;
+        saveState();
+        renderDoubles();
+        showToast(newRR === 'double' ? 'Switched to Double Round-Robin (12 matches)!' : 'Switched to Single Round-Robin (6 matches)!');
+      };
+
+      if (hasScores) {
+        openConfirmModal('Change Schedule Format?', 'Changing between Single and Double Round-Robin will reset current Doubles scores. Continue?', apply);
+      } else {
+        apply();
+      }
+    }
+    function requestRandomizeDoubles() {
+      const hasScores = state.doubles.matches.some(m => m.homeScore !== '' || m.awayScore !== '');
+      if (hasScores) {
+        openConfirmModal(
+          'Randomize Teams & Fixtures?',
+          'This will shuffle all 7 players into fresh random teams and reset current Doubles scores. Continue?',
+          () => executeRandomizeDoubles()
+        );
+      } else {
+        executeRandomizeDoubles();
+      }
+    }
+
+    function executeRandomizeDoubles() {
+      const { teams, sittingOut } = generateDoublesSetup(state.doubles.mode);
+      state.doubles.teams = teams;
+      state.doubles.sittingOut = sittingOut;
+      state.doubles.matches = generateDoublesFixtures(teams, state.doubles.mode, state.doubles.rrType);
+      state.doubles.final = { homeScore: '', awayScore: '', homePen: '', awayPen: '' };
+      lastDoublesChamp = null;
+      saveState();
+      renderDoubles(true);
+      showToast(`7 players shuffled into ${teams.length} fresh squads!`);
+    }
+
+    function requestResetDoubles() {
+      openConfirmModal(
+        'Reset Doubles Tournament?',
+        'This will clear all Doubles scores, Grand Final results, and club assignments while generating fresh teams.',
+        () => {
+          const { teams, sittingOut } = generateDoublesSetup(state.doubles.mode);
+          state.doubles.teams = teams;
+          state.doubles.sittingOut = sittingOut;
+          state.doubles.matches = generateDoublesFixtures(teams, state.doubles.mode, state.doubles.rrType);
+          state.doubles.clubs = {};
+          state.doubles.final = { homeScore: '', awayScore: '', homePen: '', awayPen: '' };
+          lastDoublesChamp = null;
+          saveState();
+          renderDoubles(true);
+          showToast('Doubles tournament reset.', 'info');
+        }
+      );
+    }
+
+    function updateDoublesProgress() {
+      const total = state.doubles.matches.length;
+      const played = state.doubles.matches.filter(m => m.homeScore !== '' && m.awayScore !== '').length;
+      document.getElementById('doubles-progress-badge').textContent = `${played} / ${total} Played`;
+      const status = document.getElementById('doubles-final-status');
+      if (played === total) {
+        status.textContent = 'Official Finalists';
+        status.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-400/20 text-emerald-300 border border-emerald-400/40';
+      } else {
+        status.textContent = 'Live Top 2';
+        status.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-slate-800 text-slate-300 border border-slate-700';
+      }
+    }
+
+    function renderDoublesControls() {
+      const is4 = state.doubles.mode === '4teams';
+      const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-400 text-slate-950 transition';
+      const inactiveCls = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+
+      document.getElementById('d-mode-4teams').className = is4 ? activeCls : inactiveCls;
+      document.getElementById('d-mode-3teams').className = !is4 ? activeCls : inactiveCls;
+
+      const rrWrap = document.getElementById('doubles-rr-toggle-wrap');
+      rrWrap.classList.toggle('hidden', !is4);
+      document.getElementById('d-rr-single').className = state.doubles.rrType === 'single' ? activeCls : inactiveCls;
+      document.getElementById('d-rr-double').className = state.doubles.rrType === 'double' ? activeCls : inactiveCls;
+
+      const subBanner = document.getElementById('doubles-sub-banner');
+      if (!is4 && state.doubles.sittingOut) {
+        subBanner.classList.remove('hidden');
+        document.getElementById('doubles-sub-name').textContent = state.doubles.sittingOut;
+      } else {
+        subBanner.classList.add('hidden');
+      }
+
+      document.getElementById('doubles-subtitle').textContent = is4
+        ? `4 Teams (All 7 Play + Guest/Rotating Partner) • ${state.doubles.matches.length} Matches → Top 2 Grand Final.`
+        : `3 Teams (1 Sits Out as Sub) • Double Round-Robin (6 Matches) → Top 2 Grand Final.`;
+
+      document.getElementById('doubles-squad-info').textContent = is4
+        ? '7 Players + Guest → 4 Teams'
+        : '6 Active + 1 Sub → 3 Teams';
+
+      document.getElementById('doubles-schedule-title').textContent = is4
+        ? `${state.doubles.rrType === 'double' ? 'DOUBLE' : 'SINGLE'} ROUND-ROBIN SCHEDULE (${state.doubles.matches.length} MATCHES)`
+        : `DOUBLE ROUND-ROBIN SCHEDULE (6 MATCHES)`;
+    }
+
+    function renderDoubles(animate = false) {
+      renderDoublesControls();
+      renderDoublesTeams(animate);
+      renderDoublesStandingsAndFinal();
+      renderDoublesMatches();
+      updateDoublesProgress();
+    }
+
+    function renderDoublesTeams(animate = false) {
+      const grid = document.getElementById('doubles-teams-grid');
+      const is4 = state.doubles.teams.length === 4;
+      grid.className = is4
+        ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4'
+        : 'grid grid-cols-1 md:grid-cols-3 gap-4';
+
+      const accents = [
+        'from-emerald-400/20 to-slate-900 border-emerald-400/30',
+        'from-cyan-400/20 to-slate-900 border-cyan-400/30',
+        'from-violet-400/20 to-slate-900 border-violet-400/30',
+        'from-amber-400/20 to-slate-900 border-amber-400/30'
+      ];
+
+      grid.innerHTML = state.doubles.teams.map((t, idx) => {
+        const club = state.doubles.clubs[t.id];
+        return `
+          <div class="bg-gradient-to-br ${accents[idx % accents.length]} border rounded-2xl p-4 shadow-lg ${animate ? 'animate-shuffle' : ''}">
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <span class="text-[11px] font-bold uppercase tracking-widest text-slate-400">SQUAD ${idx + 1}</span>
+              ${club ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-950/70 text-cyan-300 border border-cyan-500/30">🛡️ ${escapeHtml(club)}</span>` : ''}
+            </div>
+            <input type="text" value="${escapeHtml(t.name)}"
+              onchange="updateDoublesTeamName('${t.id}', this.value)"
+              aria-label="Edit Team Name"
+              class="w-full bg-slate-950/50 hover:bg-slate-950/80 focus:bg-slate-950 border border-slate-700/60 focus:border-cyan-400 rounded-xl px-3 py-1.5 font-display text-lg font-bold text-white focus:outline-none transition mb-3" />
+            <div class="flex items-center gap-1.5">
+              <input type="text" value="${escapeHtml(t.players[0])}"
+                onchange="updateDoublesPlayer('${t.id}', 0, this.value)"
+                aria-label="Player 1"
+                class="w-1/2 text-center py-1.5 px-2 rounded-lg bg-slate-950/70 border border-slate-800 focus:border-cyan-400 focus:outline-none text-xs sm:text-sm font-semibold text-slate-200" />
+              <span class="text-xs font-bold text-slate-500">&amp;</span>
+              <input type="text" value="${escapeHtml(t.players[1])}"
+                onchange="updateDoublesPlayer('${t.id}', 1, this.value)"
+                aria-label="Player 2"
+                class="w-1/2 text-center py-1.5 px-2 rounded-lg bg-slate-950/70 border border-slate-800 focus:border-cyan-400 focus:outline-none text-xs sm:text-sm font-semibold text-slate-200" />
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDoublesStandingsAndFinal() {
+      const teamIds = state.doubles.teams.map(t => t.id);
+      const standings = computeStandings(teamIds, state.doubles.matches);
+      const tbody = document.getElementById('doubles-standings-body');
+
+      tbody.innerHTML = standings.map((row, idx) => {
+        const pos = idx + 1;
+        const isTop2 = pos <= 2;
+        const team = getTeamById(row.id);
+        const club = state.doubles.clubs[row.id];
+        return `
+          <tr class="${isTop2 ? 'bg-cyan-400/[0.05]' : ''} hover:bg-slate-800/40 transition">
+            <td class="py-3.5 pl-5 pr-2 font-display font-bold ${isTop2 ? 'text-cyan-400 border-l-4 border-cyan-400' : 'text-slate-500 border-l-4 border-transparent'}">
+              ${pos}
+            </td>
+            <td class="py-3.5 px-3">
+              <div class="font-bold text-white flex items-center gap-1.5 flex-wrap">
+                <span>${escapeHtml(team.name)}</span>
+                ${club ? `<span class="text-[10px] font-semibold text-cyan-300 bg-cyan-500/10 px-1.5 py-0.5 rounded">${escapeHtml(club)}</span>` : ''}
+              </div>
+              <div class="text-xs text-slate-400">${escapeHtml(team.players[0])} &amp; ${escapeHtml(team.players[1])}</div>
+            </td>
+            <td class="py-3.5 px-2 text-center text-slate-300">${row.mp}</td>
+            <td class="py-3.5 px-2 text-center text-emerald-400 font-medium">${row.w}</td>
+            <td class="py-3.5 px-2 text-center text-slate-400">${row.d}</td>
+            <td class="py-3.5 px-2 text-center text-rose-400">${row.l}</td>
+            <td class="py-3.5 px-2 text-center font-semibold ${row.gd > 0 ? 'text-emerald-400' : row.gd < 0 ? 'text-rose-400' : 'text-slate-400'}">
+              ${row.gd > 0 ? '+' + row.gd : row.gd}
+            </td>
+            <td class="py-3.5 pl-2 pr-5 text-center font-display text-base font-bold text-white">${row.pts}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Grand Final between Top 2
+      const team1 = getTeamById(standings[0].id);
+      const team2 = getTeamById(standings[1].id);
+      const winnerId = resolveKnockoutWinner(team1.id, team2.id, state.doubles.final);
+
+      document.getElementById('doubles-final-card').innerHTML = renderKnockoutCard({
+        label: '#1 vs #2 CHAMPIONSHIP',
+        homeLabel: `${team1.name} (${team1.players[0]} & ${team1.players[1]})`,
+        awayLabel: `${team2.name} (${team2.players[0]} & ${team2.players[1]})`,
+        homeClub: state.doubles.clubs[team1.id],
+        awayClub: state.doubles.clubs[team2.id],
+        data: state.doubles.final,
+        winner: winnerId === team1.id ? 'home' : winnerId === team2.id ? 'away' : null,
+        onChangeFn: 'updateDoublesFinal',
+        stageKey: 'final',
+        isFinal: true
+      });
+
+      const banner = document.getElementById('doubles-champion-banner');
+      if (winnerId) {
+        const champTeam = getTeamById(winnerId);
+        banner.classList.remove('hidden');
+        document.getElementById('doubles-champion-name').textContent = champTeam.name;
+        const club = state.doubles.clubs[winnerId];
+        document.getElementById('doubles-champion-sub').textContent =
+          `${champTeam.players[0]} & ${champTeam.players[1]}` + (club ? ` • ${club}` : '');
+        if (lastDoublesChamp !== winnerId) {
+          lastDoublesChamp = winnerId;
+          launchConfetti();
+        }
+      } else {
+        banner.classList.add('hidden');
+        lastDoublesChamp = null;
+      }
+    }
+
+    function renderDoublesMatches() {
+      const grid = document.getElementById('doubles-matches-grid');
+      grid.innerHTML = state.doubles.matches.map(m => {
+        const hTeam = getTeamById(m.home);
+        const aTeam = getTeamById(m.away);
+        const done = m.homeScore !== '' && m.awayScore !== '';
+        return `
+          <div class="bg-slate-900/80 border ${done ? 'border-cyan-500/35' : 'border-slate-800'} rounded-2xl p-4 hover:border-slate-700 transition">
+            <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500 mb-3">
+              <span>MATCH #${m.id} &bull; LEG ${m.leg}</span>
+              <span class="${done ? 'text-cyan-400' : 'text-slate-500'}">${done ? '● FT' : '○ Upcoming'}</span>
+            </div>
+            <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5">
+              <div class="text-right min-w-0">
+                <div class="font-bold text-sm sm:text-base text-white truncate">${escapeHtml(hTeam.name)}</div>
+                <div class="text-[11px] text-slate-400 truncate">${escapeHtml(hTeam.players[0])} &amp; ${escapeHtml(hTeam.players[1])}</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <input type="number" min="0" max="99" placeholder="-"
+                  value="${m.homeScore}"
+                  oninput="updateDoublesScore(${m.id}, 'home', this.value)"
+                  class="w-11 h-10 text-center font-display font-bold text-lg rounded-xl bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-cyan-400 transition" />
+                <span class="text-slate-500 font-bold text-xs">:</span>
+                <input type="number" min="0" max="99" placeholder="-"
+                  value="${m.awayScore}"
+                  oninput="updateDoublesScore(${m.id}, 'away', this.value)"
+                  class="w-11 h-10 text-center font-display font-bold text-lg rounded-xl bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-cyan-400 transition" />
+              </div>
+              <div class="text-left min-w-0">
+                <div class="font-bold text-sm sm:text-base text-white truncate">${escapeHtml(aTeam.name)}</div>
+                <div class="text-[11px] text-slate-400 truncate">${escapeHtml(aTeam.players[0])} &amp; ${escapeHtml(aTeam.players[1])}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ---------------------------------------------------------
+    // Initialize App
+    // ---------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      state = loadState();
+      renderTabs();
+      renderSingles();
+      renderDoubles();
+    });
+  </script>
+</body>
+</html>
